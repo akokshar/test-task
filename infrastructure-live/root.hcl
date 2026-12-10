@@ -62,7 +62,7 @@ EOF
 }
 
 generate "versions" {
-  path = "version.tf"
+  path = "versions.tf"
   if_exists = "overwrite"
   contents = <<EOF
 terraform {
