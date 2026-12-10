@@ -1,0 +1,143 @@
+name: Terragrunt plan
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+    paths:
+      - "infrastructure-live/**"
+      - ".github/workflows/infra-pr-check.yaml"
+
+  workflow_call:
+    outputs:
+      base-sha:
+        description: Base ref of the affected-units diff range
+        value: ${{ jobs.prepare.outputs.base-sha }}
+      head-sha:
+        description: Head ref of the affected-units diff range
+        value: ${{ jobs.prepare.outputs.head-sha }}
+      filter-string:
+        description: Terragrunt git-range filter expression
+        value: ${{ jobs.prepare.outputs.filter-string }}
+      plan-artifact-id:
+        description: ID of the uploaded terraform-plans artifact
+        value: ${{ jobs.plan.outputs.artifact-id }}
+
+run-name: "Infrastructure plan: [${{ github.event.pull_request.title }}]"
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  prepare:
+    name: resolve refs
+    runs-on: ubuntu-latest
+    outputs:
+      base-sha: ${{ steps.refs.outputs.base_sha }}
+      head-sha: ${{ steps.refs.outputs.head_sha }}
+      filter-string: ${{ steps.filter.outputs.filter }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Resolve base/head SHAs
+        id: refs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.merged == true && github.event.pull_request.merge_commit_sha || github.event.pull_request.head.sha }}
+        run: |
+          test -n "$BASE_SHA" && test -n "$HEAD_SHA"
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch base and head refs
+        env:
+          BASE_SHA: ${{ steps.refs.outputs.base_sha }}
+          HEAD_SHA: ${{ steps.refs.outputs.head_sha }}
+        run: git fetch --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
+
+      - name: Check PR is rebased
+        if: github.event.pull_request.merged != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          BEHIND_BY=$(gh api "repos/${{ github.repository }}/compare/${BASE_REF}...${HEAD_SHA}" --jq '.behind_by')
+
+          if [ "$BEHIND_BY" -eq 0 ]; then
+            echo ":+1: No rebase needed." >> $GITHUB_STEP_SUMMARY
+          else
+            echo ":-1: Unrelated units may be included in this run. Rebase is required." >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+      - name: Setup Terragrunt environment
+        uses: ./.github/actions/setup-terragrunt
+        with:
+          aws-role-arn: arn:aws:iam::777394163166:role/Terraform
+
+      - name: Prepare terragrunt units filter
+        id: filter
+        run: |
+          set -euo pipefail
+
+          # https://docs.terragrunt.com/features/filter/git/
+          FILTER='[${{ steps.refs.outputs.base_sha }}...${{ steps.refs.outputs.head_sha }}]'
+
+          echo "filter=$FILTER" >> "$GITHUB_OUTPUT"
+
+          terragrunt find --filter "$FILTER"
+
+  plan:
+    name: terragrunt plan
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+    outputs:
+      artifact-id: ${{ steps.upload-plan.outputs.artifact-id }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Fetch base and head refs
+        env:
+          BASE_SHA: ${{ needs.prepare.outputs.base-sha }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head-sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
+
+      - name: Setup Terragrunt environment
+        uses: ./.github/actions/setup-terragrunt
+        with:
+          aws-role-arn: arn:aws:iam::777394163166:role/Terraform
+
+      - name: Terragrunt plan
+        run: |
+          set -euo pipefail
+
+          terragrunt run --all --non-interactive --disable-bucket-update \
+          --out-dir "$PLAN_DIR" \
+          --json-out-dir "$PLAN_DIR" \
+          --filter-allow-destroy \
+          --filter "${{ needs.prepare.outputs.filter-string }}" -- plan
+
+      - name: Upload plan files
+        id: upload-plan
+        if: github.event.pull_request.merged == true
+        uses: actions/upload-artifact@v5
+        continue-on-error: false
+        with:
+          name: terraform-plans
+          path: ${{ env.PLAN_DIR }}
+          if-no-files-found: error
+          retention-days: 1
