@@ -10,7 +10,6 @@ locals {
   account_id   = local.account_vars.locals.account_id
 
   environment_vars = read_terragrunt_config(find_in_parent_folders("env.hcl"))
-  environment_name = local.environment_vars.locals.environment_name
 
   tags = merge(
     {
@@ -20,14 +19,8 @@ locals {
   )
 
   remote_state_bucket_name = lower(format("%s-%s-%s-terraform-state", local.name_prefix, local.account_name, local.aws_region))
-  # remote_state_region           = "us-east-1"
-  # remote_state_account_name     = "management"
-  # terrafrom_backend_assume_role = lookup(local.common_vars.locals.accounts[local.remote_state_account_name], "role_arn", null) == null ? {} : {
-  #   assume_role = {
-  #     role_arn = local.common_vars.locals.accounts[local.remote_state_account_name].role_arn
-  #   }
-  # }
-  terraform_role_arn = local.account_vars.locals.terraform_role_arn
+  # terraform_role_arn = local.account_vars.locals.terraform_role_arn
+  terraform_role_arn = null
 }
 
 remote_state {
@@ -89,5 +82,5 @@ inputs = {
   aws_region  = local.aws_region
   account_id  = local.account_id
   name_prefix = local.name_prefix
-  environment_name = local.environment_name
+  tags        = local.tags
 }
