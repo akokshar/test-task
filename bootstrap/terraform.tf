@@ -34,7 +34,7 @@ data "aws_iam_policy_document" "terraform_role_assume_policy" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:*"]
+      values   = ["${var.github_oidc_sub_prefix}:*"]
     }
   }
 }
