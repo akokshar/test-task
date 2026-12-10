@@ -8,6 +8,4 @@ include "envcommon" {
   merge_strategy = "deep"
 }
 
-inputs = {
-
-}
+inputs = {}

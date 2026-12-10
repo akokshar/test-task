@@ -49,7 +49,7 @@ provider "aws" {
     role_arn = "${local.terraform_role_arn}"
   }
   %{endif}
-  common_tags {
+  default_tags {
     tags = ${jsonencode(local.common_tags)}
   }
 }

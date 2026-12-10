@@ -6,13 +6,13 @@ locals {
   common_vars = read_terragrunt_config(find_in_parent_folders("common.hcl"))
   name_prefix = local.common_vars.locals.name_prefix
 
-  cluster_vars = read_terragrunt_config(find_in_parent_folders("cluster.hcl"))
-  network      = local.cluster_vars.locals.network
-  cluster_name = local.cluster_vars.locals.name
+  env_vars = read_terragrunt_config(find_in_parent_folders("env.hcl"))
+  network      = local.env_vars.locals.network
+  name         = local.env_vars.locals.name
 }
 
 dependency "vpc" {
-  config_path = "${dirname(find_in_parent_folders("region.hcl"))}/networking/${local.network}/vpc"
+  config_path = "${dirname(find_in_parent_folders("region.hcl"))}/network/${local.network}/vpc"
 
   mock_outputs = {
     vpc_id          = "vpc-00000000000000000"
@@ -22,26 +22,26 @@ dependency "vpc" {
 }
 
 inputs = {
-  cluster_name = format("%s-%s", local.name_prefix, local.environment_name)
+  name = format("%s-%s", local.name_prefix, local.name)
 
-  cluster_version           = "1.34"
-  cluster_enabled_log_types = null
+  kubernetes_version = "1.34"
 
+  enabled_log_types                      = null
   create_cloudwatch_log_group            = true
   cloudwatch_log_group_retention_in_days = 7
 
-  cluster_endpoint_private_access = true
-  cluster_endpoint_public_access  = true
+  endpoint_private_access = true
+  endpoint_public_access  = true
 
-  cluster_security_group_name             = format("%s-eks", local.cluster_name)
-  cluster_security_group_additional_rules = {}
+  security_group_name             = format("%s-eks", local.name)
+  security_group_additional_rules = {}
 
-  iam_role_use_name_prefix                  = false
-  cluster_security_group_use_name_prefix    = false
-  cluster_encryption_policy_use_name_prefix = false
-  node_security_group_use_name_prefix       = false
-  authentication_mode                       = "API"
-  cluster_addons = {
+  iam_role_use_name_prefix            = false
+  security_group_use_name_prefix      = false
+  encryption_policy_use_name_prefix   = false
+  node_security_group_use_name_prefix = false
+  authentication_mode                 = "API"
+  addons = {
     coredns    = {}
     kube-proxy = {}
     vpc-cni    = {}
@@ -57,7 +57,7 @@ inputs = {
       ami_type = "AL2023_x86_64_STANDARD"
       instance_types = ["c5a.large"]
 
-      iam_role_name = format("%s-eks-system", local.cluster_name)
+      iam_role_name = format("%s-eks-system", local.name)
       iam_role_additional_policies = {
         AmazonSSMManagedInstanceCore = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore",
       }
