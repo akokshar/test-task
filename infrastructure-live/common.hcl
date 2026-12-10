@@ -1,3 +1,3 @@
 locals {
-  name_prefix = lab
+  name_prefix = "lab"
 }

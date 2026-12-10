@@ -1,3 +1,1 @@
-locals {
-  environment_name = "common"
-}
+locals {}
