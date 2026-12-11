@@ -6,9 +6,9 @@ locals {
   common_vars = read_terragrunt_config(find_in_parent_folders("common.hcl"))
   name_prefix = local.common_vars.locals.name_prefix
 
-  env_vars = read_terragrunt_config(find_in_parent_folders("env.hcl"))
-  network      = local.env_vars.locals.network
-  name         = local.env_vars.locals.name
+  eks_vars = read_terragrunt_config(find_in_parent_folders("eks.hcl"))
+  network  = local.eks_vars.locals.network
+  name     = local.eks_vars.locals.name
 }
 
 dependency "vpc" {
@@ -24,7 +24,7 @@ dependency "vpc" {
 inputs = {
   name = format("%s-%s", local.name_prefix, local.name)
 
-  kubernetes_version = "1.34"
+  kubernetes_version = "1.37"
 
   enabled_log_types                      = null
   create_cloudwatch_log_group            = true
@@ -43,8 +43,12 @@ inputs = {
   authentication_mode                 = "API"
   addons = {
     coredns    = {}
-    kube-proxy = {}
-    vpc-cni    = {}
+    kube-proxy = {
+      before_compute = true
+    }
+    vpc-cni    = {
+      before_compute = true
+    }
     #eks-pod-identity-agent = {}
   }
 
@@ -55,7 +59,8 @@ inputs = {
     system = {
       name     = "system-al2023"
       ami_type = "AL2023_x86_64_STANDARD"
-      instance_types = ["c5a.large"]
+      # Account guardrail (DenyExpensiveEC2InstanceTypes) only allows t2/t3/t3a up to *.medium.
+      instance_types = ["t3.medium"]
 
       iam_role_name = format("%s-eks-system", local.name)
       iam_role_additional_policies = {

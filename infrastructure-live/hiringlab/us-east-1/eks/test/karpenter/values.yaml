@@ -1,0 +1,22 @@
+replicas: 1
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: "${roleArn}"
+serviceMonitor:
+  enabled: true
+  additionalLabels:
+    release: prometheus-stack
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+settings:
+  clusterName: "${clusterName}"
+  # The org SCP denies pricing:GetProducts. isolatedVPC turns off the on-demand
+  # pricing API lookups; Karpenter falls back to the static price list in its binary.
+  isolatedVPC: true
+  featureGates:
+    spotToSpotConsolidation: true
