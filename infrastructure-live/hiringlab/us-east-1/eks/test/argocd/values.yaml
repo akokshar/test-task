@@ -1,0 +1,18 @@
+global:
+  domain: ${domain}
+
+configs:
+  params:
+    server.insecure: true
+
+server:
+  ingress:
+    enabled: false
+    ingressClassName: "alb"
+    annotations:
+      alb.ingress.kubernetes.io/load-balancer-name: ${load_balancer_name}
+      alb.ingress.kubernetes.io/group.name: ${load_balancer_name}
+      alb.ingress.kubernetes.io/target-type: ip
+      alb.ingress.kubernetes.io/scheme: internet-facing
+      alb.ingress.kubernetes.io/healthcheck-path: /healthz
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'

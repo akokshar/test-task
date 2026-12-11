@@ -59,6 +59,7 @@ credential_process = aws configure export-credentials --profile incode-terraform
 # Check
 
 ```bash
+aws login --profile incode-admin
 export AWS_PROFILE=incode-tf
 aws sts get-caller-identity
 ```

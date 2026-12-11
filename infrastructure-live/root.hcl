@@ -9,14 +9,9 @@ locals {
   account_name = local.account_vars.locals.account_name
   account_id   = local.account_vars.locals.account_id
 
-  environment_vars = read_terragrunt_config(find_in_parent_folders("env.hcl"))
-
-  tags = merge(
-    {
-      Terraform = path_relative_to_include()
-    },
-    lookup(local.environment_vars.locals, "tags", {})
-  )
+  common_tags = {
+    Terraform = path_relative_to_include()
+  }
 
   remote_state_bucket_name = lower(format("%s-%s-%s-terraform-state", local.name_prefix, local.account_name, local.aws_region))
   # terraform_role_arn = local.account_vars.locals.terraform_role_arn
@@ -55,7 +50,7 @@ provider "aws" {
   }
   %{endif}
   default_tags {
-    tags = ${jsonencode(local.tags)}
+    tags = ${jsonencode(local.common_tags)}
   }
 }
 EOF
@@ -82,5 +77,4 @@ inputs = {
   aws_region  = local.aws_region
   account_id  = local.account_id
   name_prefix = local.name_prefix
-  tags        = local.tags
 }
