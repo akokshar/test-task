@@ -5,7 +5,8 @@ One-time setup of the AWS account before anything in `infrastructure-live/` can 
 - the S3 bucket for Terraform state,
 - the `Terraform` IAM role (`AdministratorAccess`), assumable by the admin user and by GitHub Actions in this repo,
 - the `alexander` IAM user (console access, `AdministratorAccess`),
-- the GitHub Actions OIDC identity provider.
+- the GitHub Actions OIDC identity provider,
+- the image builder role (`builder_role_name`), which GitHub Actions in `akokshar/test-task-service` assume to push container images to ECR.
 
 The bootstrap state itself is stored in the same bucket under `bootstrap/terraform.tfstate`.
 
@@ -60,6 +61,13 @@ gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefi
 ```
 
 If it differs from `github_oidc_sub_prefix` in `bootstrap/variables.tf` (for example, in a fork), override it with `-var github_oidc_sub_prefix=...`.
+
+Do the same for the service repo, which the image builder role trusts:
+
+```bash
+gh api repos/akokshar/test-task-service/actions/oidc/customization/sub --jq .sub_claim_prefix
+# → repo:akokshar@15922455/test-task-service@1492945111   (builder_github_oidc_sub_prefix)
+```
 
 ## 4. Apply
 
@@ -118,9 +126,50 @@ In the repository settings, create the two environments the workflows use and ad
 - `infrastructure-plan`: used by the PR plan job
 - `infrastructure`: used by the merge/apply job
 
+## 8. Wire the image builder role into the service repo
+
+The role (`bootstrap/imagebuilder.tf`) can:
+
+- log in to ECR (`ecr:GetAuthorizationToken`),
+- push and pull images in **any** ECR repository of this account, in any region.
+
+It can be assumed only through GitHub OIDC by workflows in `akokshar/test-task-service` (any branch, tag or PR).
+
+Get the role ARN:
+
+```bash
+terraform -chdir=bootstrap output -raw builder_role_arn
+```
+
+Use it in the service repo's build workflow:
+
+```yaml
+permissions:
+  id-token: write        # required for OIDC
+  contents: read
+
+steps:
+  - uses: aws-actions/configure-aws-credentials@v6
+    with:
+      role-to-assume: <builder_role_arn>
+      aws-region: us-east-1
+  - id: ecr
+    uses: aws-actions/amazon-ecr-login@v2
+  - run: |
+      docker build -t ${{ steps.ecr.outputs.registry }}/<repository>:${{ github.sha }} .
+      docker push ${{ steps.ecr.outputs.registry }}/<repository>:${{ github.sha }}
+```
+
+The ECR repository must already exist, because the role has no `ecr:CreateRepository`. Repositories encrypted with a customer-managed KMS key also need `kms:Decrypt` and `kms:GenerateDataKey` added to the role.
+
 ## Trade-offs
 
 For simplicity, one admin role does both plan and apply. A production setup would split it:
 
 - a read-only role for PR plans,
 - an apply role that only `main` / the `infrastructure` environment can assume (narrow the `sub` condition from `:*` to `:environment:infrastructure`).
+
+The image builder role is broad as well:
+
+- it can push to any ECR repository in the account, not only the service's own;
+- any branch or PR in the service repo can assume it, so unreviewed code can push images. Narrowing `sub` to `:ref:refs/heads/main` (or a release environment) and the resource to the service's repository would fix both.
