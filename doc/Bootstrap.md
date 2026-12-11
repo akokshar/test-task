@@ -10,12 +10,6 @@ One-time setup of the AWS account before anything in `infrastructure-live/` can 
 
 The bootstrap state itself is stored in the same bucket under `bootstrap/terraform.tfstate`.
 
-## Requirements
-
-- AWS CLI v2 with `aws login` support
-- Terraform `>= 1.9.8` (AWS provider pinned to `6.75.0`)
-- `gh` CLI, for looking up the GitHub OIDC subject
-
 ## 1. Sign in as the account root user
 
 This is the only step that uses root. Add to `~/.aws/config`:
@@ -60,7 +54,7 @@ gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefi
 # → repo:akokshar@15922455/test-task@1491155316
 ```
 
-If it differs from `github_oidc_sub_prefix` in `bootstrap/variables.tf` (for example, in a fork), override it with `-var github_oidc_sub_prefix=...`.
+If it differs from `github_oidc_sub_prefix` in `bootstrap/variables.tf` (for example, in a fork), update it with correct value.
 
 Do the same for the service repo, which the image builder role trusts:
 
@@ -119,21 +113,10 @@ aws sts get-caller-identity          # → assumed-role/Terraform/...
 
 Always run `aws login` with `--profile incode-admin`. Running it while `AWS_PROFILE=incode-tf` is set fails with "already configured with Credential Process credentials".
 
-## 7. Configure GitHub
+## 7. Wire the image builder role into the service repo
 
-In the repository settings, create the two environments the workflows use and add protection rules (for example, required reviewers on `infrastructure`):
-
-- `infrastructure-plan`: used by the PR plan job
-- `infrastructure`: used by the merge/apply job
-
-## 8. Wire the image builder role into the service repo
-
-The role (`bootstrap/imagebuilder.tf`) can:
-
-- log in to ECR (`ecr:GetAuthorizationToken`),
-- push and pull images in **any** ECR repository of this account, in any region.
-
-It can be assumed only through GitHub OIDC by workflows in `akokshar/test-task-service` (any branch, tag or PR).
+The role (`bootstrap/imagebuilder.tf`) allows service repository to push images to ECRs.
+It can be assumed only through GitHub OIDC by workflows in `akokshar/test-task-service`.
 
 Get the role ARN:
 
@@ -144,10 +127,7 @@ terraform -chdir=bootstrap output -raw builder_role_arn
 Use it in the service repo's build workflow:
 
 ```yaml
-permissions:
-  id-token: write        # required for OIDC
-  contents: read
-
+...
 steps:
   - uses: aws-actions/configure-aws-credentials@v6
     with:
@@ -155,12 +135,8 @@ steps:
       aws-region: us-east-1
   - id: ecr
     uses: aws-actions/amazon-ecr-login@v2
-  - run: |
-      docker build -t ${{ steps.ecr.outputs.registry }}/<repository>:${{ github.sha }} .
-      docker push ${{ steps.ecr.outputs.registry }}/<repository>:${{ github.sha }}
+...
 ```
-
-The ECR repository must already exist, because the role has no `ecr:CreateRepository`. Repositories encrypted with a customer-managed KMS key also need `kms:Decrypt` and `kms:GenerateDataKey` added to the role.
 
 ## Trade-offs
 

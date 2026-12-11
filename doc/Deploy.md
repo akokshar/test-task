@@ -2,32 +2,18 @@
 
 Prerequisite: [Bootstrap.md](Bootstrap.md) is done.
 
-## Tools
-
-| Tool | Version |
-|---|---|
-| Terraform | 1.9.8 |
-| Terragrunt | 1.0.3+ (CI uses 1.1.3) |
-| AWS CLI v2 | with `aws login` support |
-| kubectl | matching EKS 1.37 |
-
-## Authenticate
-
-```bash
-aws login --profile incode-admin
-export AWS_PROFILE=incode-tf
-aws sts get-caller-identity          # → assumed-role/Terraform/...
-```
-
 ## Deploy everything
 
+From local:
 ```bash
 cd infrastructure-live
 terragrunt run --all plan            # optional
 terragrunt run --all apply
 ```
+Or, alternatively, run `deploy.yml` workflow from the repo itself.
 
-Terragrunt resolves the order from `dependency` blocks (`terragrunt dag graph` prints it):
+
+Terraform only installs these platform components. Everything else is deployed by Argo CD from `apps/us-east-1/lab-test` in [`akokshar/test-task-gitops`](https://github.com/akokshar/test-task-gitops):
 
 1. `network/test/vpc`
 2. `eks/test/cluster`
@@ -36,8 +22,6 @@ Terragrunt resolves the order from `dependency` blocks (`terragrunt dag graph` p
 5. `eks/test/argocd-gitops-ssh-key`: SSH key pair, private key stored in Secrets Manager
 6. `eks/test/argocd-gitops`: `SecretStore`, `ExternalSecret` (Argo CD repository credentials) and the `bootstrap` Application
 
-Terraform only installs these platform components. Everything else is deployed by Argo CD from `apps/us-east-1/lab-test` in [`akokshar/test-task-gitops`](https://github.com/akokshar/test-task-gitops).
-
 To work on a single unit, run Terragrunt from its directory, or filter by path:
 
 ```bash
@@ -45,6 +29,10 @@ terragrunt run --filter './hiringlab/us-east-1/eks/test/karpenter' plan
 ```
 
 Filtering by name (`--filter karpenter`) matches every unit with that directory name, for example both `sa-roles/karpenter` and `karpenter`.
+
+### Deploy failures
+
+- applying custom resources may fail if EKS has not yet processed corresponding CRD. In this case, wait few moments and reapply.
 
 ## After the first deploy
 
