@@ -1,0 +1,60 @@
+name: Terragrunt apply
+
+on:
+  pull_request:
+    types:
+      - closed
+    paths:
+      - "infrastructure-live/**"
+      - ".github/workflows/infra-pr-*"
+
+run-name: "Infrastructure apply: [${{ github.event.pull_request.title }}]"
+
+concurrency:
+  group: infra-deploy
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  prepare:
+    if: github.event.pull_request.merged == true
+    uses: ./.github/workflows/infra-pr-check.yml
+
+  apply:
+    name: terragrunt apply
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+    environment: infrastructure
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Fetch base and head refs
+        env:
+          BASE_SHA: ${{ needs.prepare.outputs.base-sha }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head-sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
+
+      - name: Setup Terragrunt environment
+        uses: ./.github/actions/setup-terragrunt
+        with:
+          aws-role-arn: arn:aws:iam::777394163166:role/Terraform
+
+      - name: Download plan files
+        uses: actions/download-artifact@v5
+        continue-on-error: false
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.plan-artifact-id }}
+          path: ${{ env.PLAN_DIR }}
+
+      - name: Terragrunt apply
+        run: |
+          terragrunt run --all --non-interactive --filter-allow-destroy \
+          --out-dir "$PLAN_DIR" \
+          --filter "${{ needs.prepare.outputs.filter-string }}" -- apply
