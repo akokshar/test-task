@@ -8,6 +8,6 @@ terraform {
 
 inputs = {
   ecrs = {
-    "test-service" = {}
+    "test-task-service" = {}
   }
 }
