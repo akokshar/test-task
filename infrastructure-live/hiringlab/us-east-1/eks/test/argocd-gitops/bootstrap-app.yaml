@@ -9,7 +9,7 @@ spec:
   sources:
     - repoURL: git@github.com:akokshar/test-task-gitops.git
       targetRevision: main
-      path: apps/us-east-1/lab-test
+      path: apps
 
   destination:
     server: https://kubernetes.default.svc

@@ -143,9 +143,9 @@ steps:
 For simplicity, one admin role does both plan and apply. A production setup would split it:
 
 - a read-only role for PR plans,
-- an apply role that only `main` / the `infrastructure` environment can assume (narrow the `sub` condition from `:*` to `:environment:infrastructure`).
+- an apply role that only `main` branch can assume (narrow the `sub` condition from `:*` to something more strict).
 
 The image builder role is broad as well:
 
 - it can push to any ECR repository in the account, not only the service's own;
-- any branch or PR in the service repo can assume it, so unreviewed code can push images. Narrowing `sub` to `:ref:refs/heads/main` (or a release environment) and the resource to the service's repository would fix both.
+- any branch or PR in the service repo can assume it, so unreviewed code can push images (narrow the `sub` condition from `:*` to something more strict).

@@ -10,6 +10,12 @@ locals {
   cluster_name = format("%s-%s", local.name_prefix, local.eks_vars.locals.name)
 }
 
+dependencies {
+  paths = [
+    "${get_terragrunt_dir()}/../cluster"
+  ]
+}
+
 generate "k8s_provider" {
   path      = "k8s.tf"
   if_exists = "overwrite"

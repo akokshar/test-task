@@ -10,6 +10,11 @@ locals {
   cluster_name = format("%s-%s", local.name_prefix, local.eks_vars.locals.name)
 }
 
+dependencies {
+  paths = [
+    "${get_terragrunt_dir()}/../cluster"
+  ]
+}
 # dependency "eks" {
 #   config_path = "${get_terragrunt_dir()}/../cluster"
 # }
