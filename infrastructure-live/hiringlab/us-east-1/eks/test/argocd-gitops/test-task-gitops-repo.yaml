@@ -1,0 +1,26 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: test-task-gitops
+  namespace: ${namespace}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: secretsmanager
+    kind: SecretStore
+  target:
+    creationPolicy: Owner
+    template:
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: repository
+      data:
+        insecure: "true"
+        enableLfs: "true"
+        url: "git@github.com:akokshar/test-task-gitops.git"
+        sshPrivateKey: "{{ .private_key }}"
+  data:
+    - secretKey: private_key
+      remoteRef:
+        key: ${ssh_key_secret_name}
+        property: private

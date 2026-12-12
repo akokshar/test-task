@@ -1,0 +1,5 @@
+DevOps_Engineer_Take_Home_Task.pdf
+.terraform
+.terragrunt-cache
+.terraform.lock.hcl
+CLAUDE.md

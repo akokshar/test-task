@@ -1,0 +1,65 @@
+name: Setup Terragrunt environment
+description: >-
+  Prepares the terragrunt environment: assumes the AWS role via OIDC,
+  installs terraform/terragrunt. Every part is optional — leave an input
+  empty (or false) to skip the corresponding step.
+
+inputs:
+  terragrunt-version:
+    description: Terragrunt version to install
+    default: "1.1.3"
+  terraform-version:
+    description: Terraform version to install (empty to skip)
+    default: "1.9.8"
+  aws-role-arn:
+    description: AWS IAM role to assume via OIDC (empty to skip)
+    default: ""
+  aws-region:
+    description: AWS region
+    default: "us-east-1"
+  tg-parallelism:
+    description: Terragrunt --parallelism value, exported as TG_PARALLELISM (empty to skip)
+    default: "5"
+
+runs:
+  using: composite
+  steps:
+    - name: Configure AWS credentials
+      if: inputs.aws-role-arn != ''
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: ${{ inputs.aws-role-arn }}
+        aws-region: ${{ inputs.aws-region }}
+
+    - name: Setup Terraform
+      if: inputs.terraform-version != ''
+      uses: hashicorp/setup-terraform@v4
+      with:
+        terraform_version: ${{ inputs.terraform-version }}
+        terraform_wrapper: false
+
+    - name: Setup Terragrunt
+      shell: bash
+      env:
+        TERRAGRUNT_VERSION: ${{ inputs.terragrunt-version }}
+      run: |
+        dir="${RUNNER_TOOL_CACHE}/terragrunt/${TERRAGRUNT_VERSION}"
+        mkdir -p "$dir"
+        curl -sSL "https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_VERSION}/terragrunt_linux_amd64" \
+          -o "$dir/terragrunt"
+        chmod +x "$dir/terragrunt"
+        echo "$dir" >> "$GITHUB_PATH"
+
+    - name: Configure Terragrunt runtime environment
+      shell: bash
+      run: |
+        {
+          echo "TG_PROVIDER_CACHE=true"
+          echo "TG_PROVIDER_CACHE_DIR=${{ runner.temp }}/.cache/providers"
+          echo "TG_DOWNLOAD_DIR=${{ runner.temp }}/.cache/terragrunt-cache"
+          echo "PLAN_DIR=${{ runner.temp }}/tfplan"
+        } >> "$GITHUB_ENV"
+
+        if [ -n "${{ inputs.tg-parallelism }}" ]; then
+          echo "TG_PARALLELISM=${{ inputs.tg-parallelism }}" >> "$GITHUB_ENV"
+        fi

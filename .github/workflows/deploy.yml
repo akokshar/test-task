@@ -1,0 +1,41 @@
+name: Deploy infrastructure
+
+# Manually applies every unit under infrastructure-live/ (full deploy / drift fix).
+on:
+  workflow_dispatch:
+
+run-name: "Infrastructure deploy (manual, ${{ github.ref_name }}) by ${{ github.actor }}"
+
+# Same group as infra-pr-merge.yml so a manual deploy never runs alongside a merge apply.
+concurrency:
+  group: infra-deploy
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: terragrunt apply (all units)
+    # Only deploy reviewed code.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: infrastructure
+    defaults:
+      run:
+        working-directory: infrastructure-live
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Terragrunt environment
+        uses: ./.github/actions/setup-terragrunt
+        with:
+          aws-role-arn: arn:aws:iam::777394163166:role/Terraform
+
+      - name: Terragrunt apply
+        run: |
+          set -euo pipefail
+
+          terragrunt run --all --non-interactive -- apply
