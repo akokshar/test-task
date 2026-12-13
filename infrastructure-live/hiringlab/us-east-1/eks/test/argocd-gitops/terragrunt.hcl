@@ -11,7 +11,7 @@ dependency "argocd" {
 }
 
 dependency "gitops_ssh_key" {
-  config_path = "${dirname(find_in_parent_folders("eks.hcl"))}/argocd-gitops-ssh-key"
+  config_path = "${dirname(find_in_parent_folders("region.hcl"))}/secrets/gitops-ssh-key"
 }
 
 inputs = {
