@@ -5,7 +5,7 @@ locals {
 resource "random_string" "master_password" {
   length           = var.generated_master_password_length
   special          = true
-  override_special = "!#$%&*()-_=+[]{}<>:?"
+  override_special = "-" # URL-safe: only letters, digits and '-'
 }
 
 resource "aws_db_subnet_group" "this" {
@@ -90,5 +90,6 @@ resource "aws_secretsmanager_secret_version" "this" {
     username = var.master_username
     password = random_string.master_password.result
     endpoint = aws_rds_cluster.this.endpoint
+    database = var.database_name
   })
 }
