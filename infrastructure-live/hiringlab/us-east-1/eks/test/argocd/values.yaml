@@ -5,6 +5,17 @@ configs:
   params:
     server.insecure: true
 
+  # Local account for CI: API token only (no UI login).
+  # Generate a token: argocd account generate-token --account ci
+  cm:
+    accounts.ci: apiKey
+
+  rbac:
+    policy.csv: |
+      p, role:ci, applications, get, */*, allow
+      p, role:ci, applications, sync, */*, allow
+      g, ci, role:ci
+
 server:
   ingress:
     enabled: false
