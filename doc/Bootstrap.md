@@ -54,7 +54,7 @@ gh api repos/<owner>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefi
 # → repo:akokshar@15922455/test-task@1491155316
 ```
 
-If it differs from `github_oidc_sub_prefix` in `bootstrap/variables.tf` (for example, in a fork), update it with correct value.
+If it differs from `infra_github_oidc_sub_prefix` in `bootstrap/variables.tf` (for example, in a fork), update it with correct value.
 
 Do the same for the service repo, which the image builder role trusts:
 

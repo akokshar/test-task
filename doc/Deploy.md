@@ -10,17 +10,21 @@ cd infrastructure-live
 terragrunt run --all plan            # optional
 terragrunt run --all apply
 ```
-Or, alternatively, run `deploy.yml` workflow from the repo itself.
+Or, alternatively, run the `deploy.yml` workflow (manual, `main` only) from the repo itself.
 
 
-Terraform only installs these platform components. Everything else is deployed by Argo CD from `apps/us-east-1/lab-test` in [`akokshar/test-task-gitops`](https://github.com/akokshar/test-task-gitops):
+Terraform only installs these AWS resources and platform components. Everything else is deployed by Argo CD from `apps/us-east-1/lab-test` in [`akokshar/test-task-gitops`](https://github.com/akokshar/test-task-gitops):
 
 1. `network/test/vpc`
-2. `eks/test/cluster`
-3. `eks/test/sa-roles/*`: IRSA roles for External Secrets and Karpenter
-4. `eks/test/external-secrets`, `eks/test/karpenter`, `eks/test/argocd`: Helm releases
-5. `eks/test/argocd-gitops-ssh-key`: SSH key pair, private key stored in Secrets Manager
-6. `eks/test/argocd-gitops`: `SecretStore`, `ExternalSecret` (Argo CD repository credentials) and the `bootstrap` Application
+2. `ecr`: ECR repository for `test-task-service`
+3. `certificate/wildcard-hiringlab`: self-signed `*.hiringlab.test` certificate, imported into ACM
+4. `secrets/gitops-ssh-key`: SSH key pair, private key stored in Secrets Manager
+5. `database/test/test-service`: Aurora PostgreSQL (Serverless v2), credentials stored in Secrets Manager as `lab-test-service-rds`
+6. `eks/test/cluster`
+7. `eks/test/sa-roles/*`: IRSA roles for External Secrets, Karpenter, the AWS Load Balancer Controller and the EBS CSI driver
+8. `eks/test/external-secrets`, `eks/test/karpenter`, `eks/test/argocd`: Helm releases
+9. `eks/test/karpenter-config`: Karpenter `EC2NodeClass` and `NodePool` (`default`, `t3.medium` on-demand)
+10. `eks/test/argocd-gitops`: `SecretStore`, `ExternalSecret` (Argo CD repository credentials) and the `bootstrap` Application
 
 To work on a single unit, run Terragrunt from its directory, or filter by path:
 
@@ -64,7 +68,7 @@ kubectl -n argocd get applications                       # bootstrap Synced/Heal
 
 ### Argo CD UI
 
-The ingress is disabled until the AWS Load Balancer Controller is deployed, so use a port-forward:
+The ingress (`https://argocd.hiringlab.test`, internet-facing ALB `lab-test`) works once the AWS Load Balancer Controller from the GitOps repo is running. Until then, or without DNS for `hiringlab.test`, use a port-forward:
 
 ```bash
 kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
