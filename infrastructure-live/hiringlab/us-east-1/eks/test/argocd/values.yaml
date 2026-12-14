@@ -12,13 +12,15 @@ configs:
 
   rbac:
     policy.csv: |
+      # allow only get/sync; `argocd app get` also reads the app's project
       p, role:ci, applications, get, */*, allow
       p, role:ci, applications, sync, */*, allow
+      p, role:ci, projects, get, *, allow
       g, ci, role:ci
 
 server:
   ingress:
-    enabled: false
+    enabled: true
     ingressClassName: "alb"
     annotations:
       alb.ingress.kubernetes.io/load-balancer-name: ${load_balancer_name}
@@ -26,4 +28,4 @@ server:
       alb.ingress.kubernetes.io/target-type: ip
       alb.ingress.kubernetes.io/scheme: internet-facing
       alb.ingress.kubernetes.io/healthcheck-path: /healthz
-      alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}]'
+      alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
