@@ -76,6 +76,17 @@ kubectl -n argocd port-forward svc/argocd-server 8080:80
 # open http://localhost:8080, user: admin
 ```
 
+### Grafana UI
+
+Grafana comes from the GitOps repo (`cluster-kube-prometheus-stack` Application, namespace `kube-prometheus-stack`). It is exposed the same way as Argo CD, at `https://grafana.hiringlab.test` on the shared ALB `lab-test`. Anonymous access is off; log in as `admin` with the password the chart generated. Without DNS for `hiringlab.test`, use a port-forward:
+
+```bash
+kubectl -n kube-prometheus-stack get secret cluster-kube-prometheus-stack-grafana -o go-template='{{index .data "admin-password" }}' | base64 -d
+#To reset password:
+kubectl -n kube-prometheus-stack exec -it <grafana-pod-name> -- grafana cli admin reset-admin-password '<new-password>'
+# open http://localhost:3000
+```
+
 ## Tear down
 
 Delete what Argo CD and Karpenter created first, or the VPC destroy will hang on load balancers, ENIs and EC2 instances that Terraform doesn't know about:
