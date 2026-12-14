@@ -5,42 +5,11 @@ Infrastructure for the Incode DevOps take-home task: an EKS-based platform on AW
 - **This repo** provisions the AWS foundation (VPC, EKS, IAM, ECR, Aurora PostgreSQL, ACM certificate) and the cluster "platform" components that must exist before GitOps can work: External Secrets, Karpenter (and its NodePool), Argo CD, and Argo CD's bootstrap objects.
 - **[`akokshar/test-task-gitops`](https://github.com/akokshar/test-task-gitops)** is the GitOps repo. Argo CD syncs `apps/` from it (which holds `apps/us-east-1/lab-test`) via the `bootstrap` Application.
 
-## How to use
+## Docs
 
 1. [doc/Bootstrap.md](doc/Bootstrap.md): one-time account setup (state bucket, Terraform role, admin user, GitHub OIDC, local AWS profiles).
 2. [doc/Deploy.md](doc/Deploy.md): deploy, verify, and tear down the infrastructure.
 3. [doc/Architecture.md](doc/Architecture.md): one diagram of all three repos and the AWS setup.
-
-## Architecture
-
-```text
-                         GitHub
-   ┌──────────────────────────────────────────────────┐
-   │ test-task (this repo)        test-task-gitops    │
-   │  PR  → terragrunt plan        apps/…/lab-test    │
-   │  merge → terragrunt apply           ▲            │
-   │  manual → deploy.yml (all)          │            │
-   └──────┬───────────────────────────────┼───────────┘
-          │ OIDC → role/Terraform         │ ssh deploy key
-          ▼                               │
- AWS account "hiringlab" (us-east-1)      │
- ┌────────────────────────────────────────┼─────────────────────┐
- │ S3: lab-hiringlab-us-east-1-terraform-state                  │
- │ ECR: test-task-service   ACM: *.hiringlab.test (self-signed) │
- │                                        │                     │
- │ VPC lab-test 172.20.0.0/16 (2 AZs)     │                     │
- │  ├─ public  /24 ×2  ── NAT gateway (single), IGW             │
- │  └─ private /20 ×2                     │                     │
- │      ├─ Aurora PostgreSQL lab-test-service (creds in SM)     │
- │      └─ EKS lab-test (API auth mode, IRSA)                   │
- │          ├─ managed node group "system" (t3.medium ×2–3)     │
- │          ├─ karpenter         ─ IRSA ─► EC2 (t3.medium)      │
- │          ├─ external-secrets  ─ IRSA ─► Secrets Manager      │
- │          └─ argocd ◄── repo secret (from Secrets Manager) ───┘
- │                ├─ ingress: ALB argocd.hiringlab.test:443     │
- │                └─ Application "bootstrap" → everything else  │
- └──────────────────────────────────────────────────────────────┘
-```
 
 ## CI/CD
 
