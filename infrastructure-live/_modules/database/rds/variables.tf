@@ -73,3 +73,8 @@ variable "instance_count" {
   type        = number
   default     = 1
 }
+
+variable "backup_retention_period" {
+  type = number
+  default = 7
+}
