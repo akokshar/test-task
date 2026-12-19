@@ -30,6 +30,7 @@ remote_state {
       bucket         = local.remote_state_bucket_name
       key            = format("%s/terraform.tfstate", path_relative_to_include())
       # dynamodb_table = "terraform-state-locks"
+      # use_lockfile   = true # need terraform >=1.10
       region         = local.aws_region
       encrypt        = true
     },
